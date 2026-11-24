@@ -6,12 +6,14 @@
   actions,
   resolvedModules ? null,
   passthru ? { },
+  meta ? { },
 }:
 let
   inherit (pkgs) lib;
 in
 pkgs.runCommand name
   {
+    inherit meta;
     passthru = {
       inherit actions;
       roots = map (root: root.artifact) roots;

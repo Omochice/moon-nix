@@ -251,6 +251,7 @@ let
     sharedConsumer =
       (virtualProject "wasm-gc" "default").actions."test/virtual@local|consumer".drvPath
       == (virtualProject "wasm-gc" "override").actions."test/virtual@local|consumer".drvPath;
+    nativeMainProgram = (virtualProject "native" "default").meta.mainProgram == "main-default";
     cArchives =
       builtins.length (builtins.attrNames cProject.actions.cStubs) == 3
       && builtins.length cProject.actions.cStubs."test/cstub@local|lib".objects == 2;
