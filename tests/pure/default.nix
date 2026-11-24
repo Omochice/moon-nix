@@ -252,6 +252,20 @@ let
       (virtualProject "wasm-gc" "default").actions."test/virtual@local|consumer".drvPath
       == (virtualProject "wasm-gc" "override").actions."test/virtual@local|consumer".drvPath;
     nativeMainProgram = (virtualProject "native" "default").meta.mainProgram == "main-default";
+    callerMeta =
+      let
+        built = api.buildProject {
+          src = ./fixtures/app;
+          mainPackage = "test/app/main";
+          target = "native";
+          inherit registry;
+          meta = {
+            mainProgram = "renamed";
+            description = "caller";
+          };
+        };
+      in
+      built.meta.mainProgram == "renamed" && built.meta.description == "caller";
     cArchives =
       builtins.length (builtins.attrNames cProject.actions.cStubs) == 3
       && builtins.length cProject.actions.cStubs."test/cstub@local|lib".objects == 2;

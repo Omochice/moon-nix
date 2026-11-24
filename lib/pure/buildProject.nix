@@ -138,6 +138,7 @@ in
   stdenv ? pkgs.stdenv,
   nativeBuildInputs ? [ ],
   actionOverrides ? action: { },
+  meta ? { },
 }:
 let
   readModule =
@@ -900,5 +901,5 @@ else
     resolvedModules = resolution.modules;
     passthru = { inherit plan; };
     # wasm and js outputs are not directly executable, so only native names a main program.
-    meta = lib.optionalAttrs (target == "native") { mainProgram = outputStem; };
+    meta = lib.optionalAttrs (target == "native") { mainProgram = outputStem; } // meta;
   }
