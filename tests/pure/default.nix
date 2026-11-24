@@ -389,6 +389,18 @@ in
     test "$(cat result)" = 4
     cp result $out
   '';
+  # Debug info left in the executable would pull the toolchain and build tree into its closure.
+  native-references =
+    pkgs.runCommand "moon-nix-native-references-test"
+      {
+        disallowedReferences = [
+          toolchain
+          (project "native").actions.runtime
+        ];
+      }
+      ''
+        cp ${(project "native").actions.executable}/main $out
+      '';
   native = pkgs.runCommand "moon-nix-pure-native-test" { } ''
     ${project "native"}/bin/main > result
     test "$(cat result)" = 4

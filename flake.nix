@@ -39,6 +39,7 @@
           pure-wasm = pure.wasm;
           pure-js = pure.js;
           pure-native = pure.native;
+          native-references = pure.native-references;
           c-stub = pure.c-stub;
           dot-files = pure.dot-files;
           virtual = pure.virtual;

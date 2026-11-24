@@ -44,7 +44,10 @@ stdenv.mkDerivation {
   dontUnpack = true;
   nativeBuildInputs = nativeBuildInputs ++ lib.optional (pkgConfig != [ ]) pkg-config;
   inherit buildInputs;
-  phases = [ "buildPhase" ];
+  dontConfigure = true;
+  dontInstall = true;
+  # The executable sits at the output root, which the default strip directories do not cover.
+  stripDebugList = [ "." ];
   buildPhase = ''
     runHook preBuild
     mkdir -p $out
