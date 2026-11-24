@@ -337,13 +337,14 @@ in
                       "13"
                     else
                       "7";
+                  program = "${project}/bin/main-${entry}";
                   command =
                     if target == "native" then
-                      "${project}/bin/main"
+                      program
                     else if target == "js" then
-                      "node ${project}/bin/main.js"
+                      "node ${program}.js"
                     else
-                      "moonrun ${project}/bin/main.wasm";
+                      "moonrun ${program}.wasm";
                 in
                 "${command} > result\ntest \"$(cat result)\" = ${expected}"
               )

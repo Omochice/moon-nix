@@ -719,7 +719,7 @@ let
   interfaces = lib.mapAttrs (
     key: p: if p.isVirtual then interfaceActions.${key} else compileActions.${key}
   ) nodes;
-  outputStem = mainNode.raw.bin-name or "main";
+  outputStem = mainNode.raw.bin-name or (lib.last (lib.splitString "/" mainPackage));
   extension =
     if target == "native" then
       "c"
