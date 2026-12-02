@@ -63,8 +63,9 @@ with =deps= and =checksum= / optional =url= in each record.
 
 Implemented: DSL =moon.mod=/=moon.pkg= and strict JSON manifests; source-directory
 options; Moon MVS with separate 0/1 and >=2 compatibility groups, failing like
-Moon when one module is selected in two groups; aliases; backend-conditional imports;
-release-mode target conditions and filename suffixes; compile/link flags;
+Moon when one module is selected in two groups; aliases; backend-conditional imports,
+including =#cfg(...)= predicates; release-mode target conditions and filename
+suffixes; compile/link flags;
 diagnostics; bin-name; package cycle errors; transitive interface listings for
 re-exports. Only reachable packages are read. Compiler inputs are filtered per
 package, excluding tests, inactive sources and child packages.

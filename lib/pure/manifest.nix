@@ -63,6 +63,7 @@ let
                   "]"
                   ","
                   ":"
+                  "#"
                 ]
               then
                 {
@@ -217,14 +218,39 @@ let
             // lib.optionalAttrs hasAlias { alias = aliasValue; };
             next = i + 1 + (if hasAlias then (if hasAs then 2 else 1) else 0);
           };
+      cfgPredicate =
+        i:
+        let
+          name = at i;
+          operand = at (i + 2);
+          arguments = list ")" cfgPredicate (expect (i + 1) "(");
+        in
+        if name.kind != "word" then
+          fail "expected cfg predicate, got ${name.value}"
+        else if (at (i + 1)).kind != "=" then
+          arguments // { value.${name.value} = arguments.value; }
+        else if operand.kind != "string" then
+          fail "expected quoted cfg value"
+        else
+          {
+            value.${name.value} = operand.value;
+            next = i + 3;
+          };
       entries =
         i: result:
         if i == count then
           result
         else
           let
-            key = at i;
-            imports = list "}" importItem (expect (i + 1) "{");
+            hasCfg = (at i).kind == "#";
+            cfg =
+              if (at (i + 1)).value != "cfg" then
+                fail "unsupported attribute ${(at (i + 1)).value}"
+              else
+                cfgPredicate (expect (i + 2) "(");
+            start = if hasCfg then expect cfg.next ")" else i;
+            key = at start;
+            imports = list "}" importItem (expect (start + 1) "{");
             conditional = (at imports.next).value == "for";
             section = at (imports.next + 1);
             importKey =
@@ -256,17 +282,27 @@ let
               if kind == "module" && !conditional then
                 modDeps
               else
-                map (x: if x ? alias then { inherit (x) path alias; } else x.path) imports.value;
+                map (
+                  x:
+                  if hasCfg then
+                    builtins.removeAttrs x [ "value" ] // { cfg = cfg.value; }
+                  else if x ? alias then
+                    { inherit (x) path alias; }
+                  else
+                    x.path
+                ) imports.value;
             v =
-              if (at (i + 1)).kind == "=" then
-                value (i + 2)
-              else if (at (i + 1)).kind == "(" then
-                object ")" (i + 2)
+              if (at (start + 1)).kind == "=" then
+                value (start + 2)
+              else if (at (start + 1)).kind == "(" then
+                object ")" (start + 2)
               else
                 fail "expected assignment or options block after ${key.value}";
           in
           if key.kind != "word" then
             fail "expected entry name"
+          else if hasCfg && (key.value != "import" || kind == "module") then
+            fail "cfg is only supported on package imports"
           else if key.value == "import" then
             if conditional && section.kind != "string" then
               fail "expected quoted import condition"
@@ -291,7 +327,7 @@ let
                       "rule"
                       "dev_build"
                     ]
-                    && (at (i + 1)).kind == "("
+                    && (at (start + 1)).kind == "("
                   then
                     (result.${key.value} or [ ]) ++ [ v.value ]
                   else
@@ -324,6 +360,26 @@ let
       else
         fail "missing ${stem} in ${toString root}"
     );
+  cfgHolds =
+    target: predicate:
+    if predicate ? target then
+      predicate.target == target
+    else if predicate ? any then
+      lib.any (cfgHolds target) predicate.any
+    else if predicate ? all then
+      lib.all (cfgHolds target) predicate.all
+    else if predicate ? not then
+      !lib.any (cfgHolds target) predicate.not
+    else
+      fail "unsupported cfg predicate ${builtins.head (builtins.attrNames predicate)}";
+  # The parser stays target-agnostic, so the target is applied to a parsed manifest here.
+  activeImports =
+    target: raw:
+    map (x: if builtins.isAttrs x then builtins.removeAttrs x [ "cfg" ] else x) (
+      builtins.filter (x: !(builtins.isAttrs x && x ? cfg) || cfgHolds target x.cfg) (
+        (raw.import or [ ]) ++ (raw."for-${target}" or [ ])
+      )
+    );
 in
 {
   inherit
@@ -331,5 +387,6 @@ in
     parseDSL
     normalize
     read
+    activeImports
     ;
 }

@@ -139,6 +139,34 @@ let
             command = ''echo "hi"'';
           }
         ];
+    cfgImports =
+      let
+        package = api.parseManifest "package" ''
+          import { "test/always" }
+          #cfg(any(target="native", target="wasm"))
+          import { "test/native" @n }
+          #cfg(not(target="js"))
+          import { "test/not-js" }
+          #cfg(all(target="js", not(target="native")))
+          import { "test/js" } for "test"
+        '';
+      in
+      manifest.activeImports "native" package == [
+        "test/always"
+        {
+          path = "test/native";
+          alias = "n";
+        }
+        { path = "test/not-js"; }
+      ]
+      && manifest.activeImports "js" package == [ "test/always" ]
+      && builtins.length package.for-test == 1;
+    cfgOutsideImport = rejected (
+      api.parseManifest "package" ''
+        #cfg(target="native")
+        warnings = "-1"
+      ''
+    );
     conflictingVersions = rejected resolved;
     minimumVersion = upgraded.selected.c == [ "1.1.0" ];
     compatible01 = resolver.satisfies "0.1.0" "1.0.0" && !resolver.satisfies "1.0.0" "2.0.0";

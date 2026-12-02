@@ -287,7 +287,7 @@ let
         "import-moonbit-h"
         "link"
       ];
-      imports = map importSpec ((raw.import or [ ]) ++ (raw."for-${target}" or [ ]));
+      imports = map importSpec (manifest.activeImports target raw);
       aliases = map (i: i.alias) imports;
       entries = builtins.readDir directory;
       selectedSource =
