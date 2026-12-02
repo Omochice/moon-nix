@@ -431,6 +431,47 @@ in
     test "$(cat result)" = 4
     cp result $out
   '';
+  legacy-link =
+    let
+      src = pkgs.writeTextDir "main.mbt" ''
+        fn main {
+          let m : @hashmap.HashMap[Int, Int] = @hashmap.new()
+          m.set(1, 2)
+          println(m.length())
+        }
+      '';
+      core = api.buildMoonbitPackage {
+        pname = "legacy_main";
+        pkg = "test/legacy/main";
+        files = [ "main.mbt" ];
+        isMain = true;
+        stdImports = [
+          {
+            sub = "hashmap";
+            last = "hashmap";
+            alias = "hashmap";
+          }
+        ];
+        inherit src toolchain;
+      };
+      program = api.linkMoonbitProgram {
+        pname = "legacy_main";
+        main = "test/legacy/main";
+        cores = [
+          {
+            inherit core;
+            name = "legacy_main";
+          }
+        ];
+        stdlibImports = [ "moonbitlang/core/hashmap" ];
+        inherit toolchain;
+      };
+    in
+    pkgs.runCommand "moon-nix-legacy-link-test" { nativeBuildInputs = [ toolchain ]; } ''
+      moonrun ${program}/legacy_main.wasm > result
+      test "$(cat result)" = 1
+      cp result $out
+    '';
   # Debug info left in the executable would pull the toolchain and build tree into its closure.
   native-references =
     pkgs.runCommand "moon-nix-native-references-test"

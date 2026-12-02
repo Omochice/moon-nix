@@ -13,7 +13,7 @@ let
   buildMoonbitPackage = import ./buildMoonbitPackage.nix { inherit lib stdenv; };
   buildMoonbitInterface = import ./buildMoonbitInterface.nix { inherit lib stdenv; };
   runMoonbitPrebuild = import ./runMoonbitPrebuild.nix { inherit lib stdenv; };
-  linkMoonbitProgram = import ./linkMoonbitProgram.nix { inherit lib stdenv; };
+  linkMoonbitProgram = import ./linkMoonbitProgram.nix { inherit lib stdenv stdlibOf; };
   buildMoonbitRuntime = import ./buildMoonbitRuntime.nix { inherit stdenv; };
   makeMoonbitExecutable = import ./makeMoonbitExecutable.nix {
     inherit
@@ -42,6 +42,7 @@ let
   archiveMoonbitStubs = import ./archiveMoonbitStubs.nix { inherit lib stdenv; };
   manifest = import ./pure/manifest.nix { inherit lib; };
   resolver = import ./pure/resolve.nix { inherit lib manifest; };
+  stdlibOf = import ./pure/stdlib.nix { inherit lib manifest; };
   pureBuilders = {
     buildAction = import ./buildAction.nix { inherit pkgs toolchain; };
     finishBuild = import ./finishBuild.nix { inherit pkgs; };
@@ -55,6 +56,7 @@ in
       manifest
       resolver
       ;
+    stdlib = stdlibOf "${toolchain}/lib/core";
     builders = pureBuilders;
   };
   parseManifest = kind: text: manifest.normalize (manifest.parseDSL kind text);

@@ -3,6 +3,7 @@
   toolchain,
   manifest,
   resolver,
+  stdlib,
   builders,
 }:
 let
@@ -721,9 +722,19 @@ let
       "js"
     else
       "wasm";
+  stdlibOrder =
+    builtins.filter
+      # An overriding package takes the place of the default abort.
+      (path: !(overrides ? "stdlib|abort" && path == "moonbitlang/core/abort"))
+      (
+        stdlib.linkOrder target (
+          lib.concatMap (key: map (i: i.path) (builtins.filter (i: i.std) nodes.${key}.imports)) linkOrder
+        )
+      );
+  stdlibCores = map (path: bundled path "core") stdlibOrder;
   linkAction = {
     id = "link-${name}";
-    inputs = map core linkOrder;
+    inputs = stdlibCores ++ map core linkOrder;
     outputs = [ "@build@/${outputStem}.${extension}" ];
     command = {
       kind = "exec";
@@ -731,8 +742,7 @@ let
         "moonc"
         "link-core"
       ]
-      ++ lib.optional (!(overrides ? "stdlib|abort")) "${bundle}/abort/abort.core"
-      ++ [ "${bundle}/core.core" ]
+      ++ stdlibCores
       ++ map core linkOrder
       ++ [
         "-main"
@@ -858,7 +868,12 @@ let
     else
       "${linked}/${outputStem}.${extension}";
   plan = {
-    inherit resolution linkOrder overrides;
+    inherit
+      resolution
+      linkOrder
+      overrides
+      stdlibOrder
+      ;
     packages = graph.nodes;
     order = graph.order;
   };

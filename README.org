@@ -54,12 +54,19 @@ Moon's registry packages do. Checksum failures abort the build.
 
 Reading manifests from downloaded ZIPs requires IFD: Nix builds the
 checksum-verified download and unpacking derivations before continuing
-planning. There is no external resolver/planner executable. If IFD must be
-disabled, =sources."name@version"= can override a source with an already
-available tree; records with =src= or tarball =url= + =narHash= also remain
-supported. =sourceFetcher = module: ...= can replace the default fetcher.
+planning. There is no external resolver/planner executable.
+=sources."name@version"= can override a source with an already available tree,
+which avoids IFD for that module; records with =src= or tarball =url= +
+=narHash= also remain supported. =sourceFetcher = module: ...= can replace the
+default fetcher.
 The =registry= argument can also be an attrset keyed by module name and version,
 with =deps= and =checksum= / optional =url= in each record.
+
+The link step passes the standard-library packages a program reaches,
+dependencies first, as Moon does. Their dependency graph comes from the
+manifests the toolchain ships under =lib/core=. Reading them requires IFD for
+every build, because Nix has to build the toolchain before it can plan the
+link.
 
 Implemented: DSL =moon.mod=/=moon.pkg= and strict JSON manifests; source-directory
 options; Moon MVS with separate 0/1 and >=2 compatibility groups, failing like
@@ -159,19 +166,12 @@ order plus selected =linkOrder= and =overrides=; =passthru.actions= exposes comp
 *** Validation
 
 #+begin_src sh
-# Includes checksum-based registry fetching (IFD enabled).
+# Builds need IFD for the standard-library plan and for registry archives.
 nix flake check
 
-# Available-source builds, including prebuild, also work without IFD.
+# Planning of available sources up to the link step evaluates without IFD.
 nix build --no-link --option allow-import-from-derivation false \
-  .#checks.x86_64-linux.pure-evaluation \
-  .#checks.x86_64-linux.pure-wasm \
-  .#checks.x86_64-linux.pure-js \
-  .#checks.x86_64-linux.pure-native \
-  .#checks.x86_64-linux.c-stub \
-  .#checks.x86_64-linux.workspace-prebuild \
-  .#checks.x86_64-linux.generated-c \
-  .#checks.x86_64-linux.virtual
+  .#checks.x86_64-linux.pure-evaluation
 #+end_src
 
 The compiler fixtures share one module between the root and a dependency and
