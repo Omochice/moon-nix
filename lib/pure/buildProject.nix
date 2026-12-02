@@ -544,6 +544,9 @@ let
   interface = key: "${token key}/${graph.nodes.${key}.stem}.mi";
   core = key: "${token key}/${graph.nodes.${key}.stem}.core";
   bundle = "@toolchain@/lib/core/_build/${target}/release/bundle";
+  bundled =
+    path: extension:
+    "${bundle}/${lib.removePrefix "moonbitlang/core/" path}/${builtins.baseNameOf path}.${extension}";
   diagnostics =
     flag: key: p:
     let
@@ -606,12 +609,7 @@ let
           ]
           ++ lib.concatMap (i: [
             "-i"
-            (
-              if i.std then
-                "${bundle}/${lib.removePrefix "moonbitlang/core/" i.path}/${builtins.baseNameOf i.path}.mi:${i.alias}"
-              else
-                "${interface i.node.key}:${i.alias}"
-            )
+            (if i.std then "${bundled i.path "mi"}:${i.alias}" else "${interface i.node.key}:${i.alias}")
           ]) p.imports
           ++ [
             "-pkg-sources"
@@ -706,12 +704,7 @@ let
           ]
           ++ lib.concatMap (i: [
             "-i"
-            (
-              if i.std then
-                "${bundle}/${lib.removePrefix "moonbitlang/core/" i.path}/${builtins.baseNameOf i.path}.mi:${i.alias}"
-              else
-                "${interface i.node.key}:${i.alias}"
-            )
+            (if i.std then "${bundled i.path "mi"}:${i.alias}" else "${interface i.node.key}:${i.alias}")
           ]) p.imports;
         };
       };
