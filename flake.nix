@@ -40,6 +40,7 @@
           pure-js = pure.js;
           pure-native = pure.native;
           native-references = pure.native-references;
+          stdlib-plan = pure.stdlib-plan;
           legacy-link = pure.legacy-link;
           c-stub = pure.c-stub;
           dot-files = pure.dot-files;

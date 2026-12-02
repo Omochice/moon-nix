@@ -328,6 +328,48 @@ let
         "main.mbt"
       ];
   };
+  # moon decides what a program links, so its own plan is the reference for the planned set.
+  stdlibPlan =
+    name: api:
+    let
+      targets = [
+        "wasm-gc"
+        "js"
+        "native"
+      ];
+      project =
+        target:
+        api.buildProject {
+          src = ./fixtures/stdlib;
+          mainPackage = "test/stdlib/main";
+          inherit target;
+        };
+      planned =
+        target:
+        pkgs.writeText "planned-${target}" (
+          lib.concatMapStrings (path: "${path}\n") (
+            lib.sort builtins.lessThan (project target).plan.stdlibOrder
+          )
+        );
+    in
+    pkgs.runCommandCC name { nativeBuildInputs = [ toolchain ]; } ''
+      export HOME=$TMPDIR MOON_HOME=${toolchain} LC_ALL=C
+      cp -r ${./fixtures/stdlib} project
+      chmod -R u+w project
+      ${lib.concatMapStringsSep "\n" (target: ''
+        (cd project && moon build --dry-run --release --target ${target}) \
+          | grep ' link-core ' | tr ' ' '\n' | tr -d "'" | grep '/bundle/.*\.core$' \
+          | while read -r core; do
+              package=''${core#*/bundle/}
+              echo "moonbitlang/core/''${package%/*}"
+            done | sort > moon-${target}
+        test -s moon-${target}
+        diff -u ${planned target} moon-${target}
+      '') targets}
+      ${project "native"}/bin/main > result
+      test "$(cat result)" = 1
+      cp result $out
+    '';
   failures = builtins.attrNames (lib.filterAttrs (_: value: !value) checks);
   evaluation =
     if failures != [ ] then
@@ -431,6 +473,7 @@ in
     test "$(cat result)" = 4
     cp result $out
   '';
+  stdlib-plan = stdlibPlan "moon-nix-stdlib-plan-test" api;
   legacy-link =
     let
       src = pkgs.writeTextDir "main.mbt" ''

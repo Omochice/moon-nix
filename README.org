@@ -182,7 +182,9 @@ using four C objects across three packages, nested headers and cross-archive
 references. Workspace and chained prebuild tests print =42=, including generated
 C stubs and headers. Virtual fixtures exercise defaults, overrides, no-default
 interfaces and a standard-library abort override across all three backends; the
-consumer derivation stays identical when switching implementations.
+consumer derivation stays identical when switching implementations. The
+standard-library check compares the planned link set with Moon's own dry-run
+plan on all three backends.
 
 * Development
 
