@@ -64,9 +64,32 @@ with =deps= and =checksum= / optional =url= in each record.
 
 The link step passes the standard-library packages a program reaches,
 dependencies first, as Moon does. Their dependency graph comes from the
-manifests the toolchain ships under =lib/core=. Reading them requires IFD for
-every build, because Nix has to build the toolchain before it can plan the
-link.
+manifests of the standard-library sources. By default they are read from the
+toolchain's =lib/core=, which requires IFD for every build, because Nix has to
+build the toolchain before it can plan the link.
+
+If IFD must be disabled, pass =stdlibSource= to =mkMoonNix= with a tree of the
+same sources that is already available during evaluation. A flake input of the
+core tarball that the toolchain was bundled from is such a tree:
+
+#+begin_src nix
+inputs.moonbit-core = {
+  url = "https://github.com/moonbit-community/moonbit-overlay/releases/download/<version>/moonbit-core.tar.gz";
+  flake = false;
+};
+
+moon-nix.lib.mkMoonNix {
+  inherit pkgs;
+  toolchain = moonbit-overlay.packages.${system}."<version>";
+  stdlibSource = moonbit-core;
+}
+#+end_src
+
+The tree has to belong to the same release as the toolchain, so both name the
+version instead of following =latest=. A =+= in the version is written =%2B= in
+the URL. Nothing checks that they match, and a mismatch is not reliably
+reported: a tree from another release can leave packages out of the link
+without any error.
 
 Implemented: DSL =moon.mod=/=moon.pkg= and strict JSON manifests; source-directory
 options; Moon MVS with separate 0/1 and >=2 compatibility groups, failing like
@@ -169,9 +192,10 @@ order plus selected =linkOrder= and =overrides=; =passthru.actions= exposes comp
 # Builds need IFD for the standard-library plan and for registry archives.
 nix flake check
 
-# Planning of available sources up to the link step evaluates without IFD.
+# With an available standard-library source, a build also works without IFD.
 nix build --no-link --option allow-import-from-derivation false \
-  .#checks.x86_64-linux.pure-evaluation
+  .#checks.x86_64-linux.pure-evaluation \
+  .#checks.x86_64-linux.available-stdlib-plan
 #+end_src
 
 The compiler fixtures share one module between the root and a dependency and
@@ -184,7 +208,8 @@ C stubs and headers. Virtual fixtures exercise defaults, overrides, no-default
 interfaces and a standard-library abort override across all three backends; the
 consumer derivation stays identical when switching implementations. The
 standard-library check compares the planned link set with Moon's own dry-run
-plan on all three backends.
+plan on all three backends, once planned from the toolchain and once from the
+=moonbit-core= flake input.
 
 * Development
 

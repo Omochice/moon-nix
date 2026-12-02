@@ -9,6 +9,7 @@
 #     cores = [ { core = depDrv; name = "dep_stem"; }  # deps first …
 #               { core = ownDrv; name = "a_b"; } ];    # … own core last
 #     stdlibImports = [ "moonbitlang/core/hashmap" ];  # stdlib packages `cores` import
+#     stdlibSource = coreTree;                         # optional, avoids IFD on the toolchain
 #     toolchain = toolchain;
 #   }
 #   # → $out/a_b.wasm
@@ -27,12 +28,13 @@
   target ? "wasm-gc",
   stdlibImports ? [ ],
   toolchain,
+  stdlibSource ? "${toolchain}/lib/core",
 }:
 let
   bundle = "${toolchain}/lib/core/_build/${target}/release/bundle";
   stdlibArgs = map (
     path: "${bundle}/${lib.removePrefix "moonbitlang/core/" path}/${builtins.baseNameOf path}.core"
-  ) ((stdlibOf "${toolchain}/lib/core").linkOrder target stdlibImports);
+  ) ((stdlibOf stdlibSource).linkOrder target stdlibImports);
   coreArgs = map (c: "${c.core}/${c.name}.core") cores;
   pkgSrcArgs = lib.concatMap (p: [
     "-pkg-sources"

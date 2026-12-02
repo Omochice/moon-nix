@@ -1,5 +1,18 @@
 {
   "nodes": {
+    "moonbit-core": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795687087,
+        "narHash": "sha256-oMoDbypIv3grWdi88NXWYFRPJreHaAIjxEyC5wsA4Yg=",
+        "type": "tarball",
+        "url": "https://github.com/moonbit-community/moonbit-overlay/releases/download/v1.0.0-rc1%2B3c0520448%2Bccd306a/moonbit-core.tar.gz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://github.com/moonbit-community/moonbit-overlay/releases/download/v1.0.0-rc1%2B3c0520448%2Bccd306a/moonbit-core.tar.gz"
+      }
+    },
     "moonbit-overlay": {
       "inputs": {
         "nixpkgs": [
@@ -40,6 +53,7 @@
     },
     "root": {
       "inputs": {
+        "moonbit-core": "moonbit-core",
         "moonbit-overlay": "moonbit-overlay",
         "nixpkgs": "nixpkgs"
       }

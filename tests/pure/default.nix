@@ -1,7 +1,17 @@
-{ pkgs, toolchain }:
+{
+  pkgs,
+  toolchain,
+  stdlibSource,
+}:
 let
   inherit (pkgs) lib;
   api = import ../../default.nix { inherit pkgs toolchain; };
+  # Sources of another release would say nothing about the toolchain under test.
+  availableStdlibApi =
+    if lib.hasPrefix "v${(manifest.read "module" "${stdlibSource}").version}+" toolchain.version then
+      import ../../default.nix { inherit pkgs toolchain stdlibSource; }
+    else
+      throw "stdlibSource is not the core of toolchain ${toolchain.version}";
   manifest = import ../../lib/pure/manifest.nix { inherit lib; };
   resolver = import ../../lib/pure/resolve.nix { inherit lib manifest; };
   registry = {
@@ -474,6 +484,7 @@ in
     cp result $out
   '';
   stdlib-plan = stdlibPlan "moon-nix-stdlib-plan-test" api;
+  available-stdlib-plan = stdlibPlan "moon-nix-available-stdlib-plan-test" availableStdlibApi;
   legacy-link =
     let
       src = pkgs.writeTextDir "main.mbt" ''

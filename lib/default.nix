@@ -1,5 +1,9 @@
 # Build-plan and package builders; the caller supplies a complete toolchain.
-{ pkgs, toolchain }:
+{
+  pkgs,
+  toolchain,
+  stdlibSource,
+}:
 let
   inherit (pkgs)
     lib
@@ -56,7 +60,7 @@ in
       manifest
       resolver
       ;
-    stdlib = stdlibOf "${toolchain}/lib/core";
+    stdlib = stdlibOf stdlibSource;
     builders = pureBuilders;
   };
   parseManifest = kind: text: manifest.normalize (manifest.parseDSL kind text);
