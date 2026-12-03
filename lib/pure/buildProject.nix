@@ -3,6 +3,7 @@
   toolchain,
   manifest,
   resolver,
+  stdlib,
   builders,
 }:
 let
@@ -22,6 +23,14 @@ let
     && lib.all (part: part != ".." && part != ".") (lib.splitString "/" value);
   assertRelative =
     value: if safeRelative value then value else fail "unsafe relative path ${toString value}";
+  # moon resolves file paths on the filesystem but matches import paths as names, so only file paths drop ".".
+  relativeFile =
+    value:
+    if builtins.isString value then
+      lib.concatStringsSep "/" (builtins.filter (part: part != ".") (lib.splitString "/" value))
+    else
+      value;
+  assertRelativeFile = value: assertRelative (relativeFile value);
   supported =
     target: expr:
     let
@@ -130,6 +139,7 @@ in
   stdenv ? pkgs.stdenv,
   nativeBuildInputs ? [ ],
   actionOverrides ? action: { },
+  meta ? { },
 }:
 let
   readModule =
@@ -158,9 +168,13 @@ let
     if workspace == null then
       [ src ]
     else
-      map (member: src + "/${if member == "." then "" else assertRelative member}") (
-        workspace.members or [ ]
-      );
+      map (
+        member:
+        let
+          rel = assertRelativeFile member;
+        in
+        if rel == "" then src else src + "/${rel}"
+      ) (workspace.members or [ ]);
   localList = map (
     source:
     let
@@ -226,7 +240,7 @@ let
   scanRoot =
     m:
     let
-      sub = assertRelative (m.raw.source or "");
+      sub = assertRelativeFile (m.raw.source or "");
     in
     m.source + lib.optionalString (sub != "") "/${sub}";
   locate =
@@ -245,9 +259,7 @@ let
     {
       key = "${moduleKey}|${rel}";
       inherit moduleKey rel;
-      fqn =
-        (if moduleMap.${moduleKey}.local then owner else moduleKey)
-        + lib.optionalString (rel != "") "/${rel}";
+      fqn = owner + lib.optionalString (rel != "") "/${rel}";
     };
   importSpec =
     x:
@@ -276,7 +288,7 @@ let
         "import-moonbit-h"
         "link"
       ];
-      imports = map importSpec ((raw.import or [ ]) ++ (raw."for-${target}" or [ ]));
+      imports = map importSpec (manifest.activeImports target raw);
       aliases = map (i: i.alias) imports;
       entries = builtins.readDir directory;
       selectedSource =
@@ -331,15 +343,22 @@ let
         else if !builtins.isList declaredStubs then
           fail "${node.fqn}: native-stub must be a list"
         else
-          map (
-            file:
-            if !builtins.isString file || !safeRelative file || file == "" then
-              fail "${node.fqn}: invalid stub path"
-            else if !builtins.elem file generatedFiles && !builtins.pathExists (directory + "/${file}") then
-              fail "${node.fqn}: missing C stub ${file}"
-            else
-              file
-          ) (lib.unique declaredStubs);
+          lib.unique (
+            map (
+              declared:
+              let
+                file = relativeFile declared;
+              in
+              if !builtins.isString file || !safeRelative file || file == "" then
+                fail "${node.fqn}: invalid stub path"
+              else if !builtins.elem file generatedFiles && !builtins.pathExists (directory + "/${file}") then
+                fail "${node.fqn}: missing C stub ${file}"
+              else
+                file
+            ) declaredStubs
+          );
+      # `moon fmt` rewrites `is-main` into `pkgtype(kind: "executable")`, so both spellings occur.
+      isMain = raw.is-main or false || (raw.pkgtype.kind or null) == "executable";
       isVirtual = raw ? virtual;
       hasDefault =
         if !isVirtual then
@@ -408,6 +427,7 @@ let
           stubs
           prebuild
           generatedSources
+          isMain
           isVirtual
           hasDefault
           mbti
@@ -525,6 +545,9 @@ let
   interface = key: "${token key}/${graph.nodes.${key}.stem}.mi";
   core = key: "${token key}/${graph.nodes.${key}.stem}.core";
   bundle = "@toolchain@/lib/core/_build/${target}/release/bundle";
+  bundled =
+    path: extension:
+    "${bundle}/${lib.removePrefix "moonbitlang/core/" path}/${builtins.baseNameOf path}.${extension}";
   diagnostics =
     flag: key: p:
     let
@@ -565,7 +588,7 @@ let
             "-pkg"
             p.fqn
           ]
-          ++ lib.optional (p.raw.is-main or false) "-is-main"
+          ++ lib.optional p.isMain "-is-main"
           ++ lib.optional p.isVirtual "-no-mi"
           ++ lib.optionals (p.isVirtual || p.implements != null) [
             "-check-mi"
@@ -587,12 +610,7 @@ let
           ]
           ++ lib.concatMap (i: [
             "-i"
-            (
-              if i.std then
-                "${bundle}/${lib.removePrefix "moonbitlang/core/" i.path}/${builtins.baseNameOf i.path}.mi:${i.alias}"
-              else
-                "${interface i.node.key}:${i.alias}"
-            )
+            (if i.std then "${bundled i.path "mi"}:${i.alias}" else "${interface i.node.key}:${i.alias}")
           ]) p.imports
           ++ [
             "-pkg-sources"
@@ -624,8 +642,7 @@ let
         }) transitive
       );
       packages = map (d: {
-        root =
-          if graph.nodes.${d}.module.local then graph.nodes.${d}.module.name else graph.nodes.${d}.moduleKey;
+        root = graph.nodes.${d}.module.name;
         rel = graph.nodes.${d}.rel;
         artifact = interface d;
       }) transitive;
@@ -656,7 +673,7 @@ let
         ;
       sources = lib.optional (!generated) source;
       packages = map (d: {
-        root = if nodes.${d}.module.local then nodes.${d}.module.name else nodes.${d}.moduleKey;
+        root = nodes.${d}.module.name;
         rel = nodes.${d}.rel;
         artifact = interface d;
       }) transitive;
@@ -688,12 +705,7 @@ let
           ]
           ++ lib.concatMap (i: [
             "-i"
-            (
-              if i.std then
-                "${bundle}/${lib.removePrefix "moonbitlang/core/" i.path}/${builtins.baseNameOf i.path}.mi:${i.alias}"
-              else
-                "${interface i.node.key}:${i.alias}"
-            )
+            (if i.std then "${bundled i.path "mi"}:${i.alias}" else "${interface i.node.key}:${i.alias}")
           ]) p.imports;
         };
       };
@@ -702,7 +714,7 @@ let
   interfaces = lib.mapAttrs (
     key: p: if p.isVirtual then interfaceActions.${key} else compileActions.${key}
   ) nodes;
-  outputStem = mainNode.raw.bin-name or "main";
+  outputStem = mainNode.raw.bin-name or (lib.last (lib.splitString "/" mainPackage));
   extension =
     if target == "native" then
       "c"
@@ -710,9 +722,19 @@ let
       "js"
     else
       "wasm";
+  stdlibOrder =
+    builtins.filter
+      # An overriding package takes the place of the default abort.
+      (path: !(overrides ? "stdlib|abort" && path == "moonbitlang/core/abort"))
+      (
+        stdlib.linkOrder target (
+          lib.concatMap (key: map (i: i.path) (builtins.filter (i: i.std) nodes.${key}.imports)) linkOrder
+        )
+      );
+  stdlibCores = map (path: bundled path "core") stdlibOrder;
   linkAction = {
     id = "link-${name}";
-    inputs = map core linkOrder;
+    inputs = stdlibCores ++ map core linkOrder;
     outputs = [ "@build@/${outputStem}.${extension}" ];
     command = {
       kind = "exec";
@@ -720,8 +742,7 @@ let
         "moonc"
         "link-core"
       ]
-      ++ lib.optional (!(overrides ? "stdlib|abort")) "${bundle}/abort/abort.core"
-      ++ [ "${bundle}/core.core" ]
+      ++ stdlibCores
       ++ map core linkOrder
       ++ [
         "-main"
@@ -847,7 +868,12 @@ let
     else
       "${linked}/${outputStem}.${extension}";
   plan = {
-    inherit resolution linkOrder overrides;
+    inherit
+      resolution
+      linkOrder
+      overrides
+      stdlibOrder
+      ;
     packages = graph.nodes;
     order = graph.order;
   };
@@ -860,7 +886,7 @@ if
   ]
 then
   fail "unsupported backend ${target}"
-else if !(mainNode.raw.is-main or false) then
+else if !mainNode.isMain then
   fail "${mainPackage} must declare is-main"
 else if builtins.match "[a-zA-Z0-9_][a-zA-Z0-9_.-]*" outputStem == null then
   fail "unsafe bin-name"
@@ -882,4 +908,6 @@ else
       };
     resolvedModules = resolution.modules;
     passthru = { inherit plan; };
+    # wasm and js outputs are not directly executable, so only native names a main program.
+    meta = lib.optionalAttrs (target == "native") { mainProgram = outputStem; } // meta;
   }

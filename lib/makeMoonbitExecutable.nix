@@ -6,7 +6,7 @@
 #   moon-nix.makeMoonbitExecutable {
 #     pname    = "a_b";
 #     programC = cDrv;        # linkMoonbitProgram { target = "native"; } → $out/a_b.c
-#     runtime  = runtimeDrv;  # buildMoonbitRuntime → $out/runtime.o
+#     runtime  = runtimeDrv;  # buildMoonbitRuntime → $out/libruntime.a
 #     stubArchives = [ ];     # [ { drv = …; name = "lib<pkg>.a"; } ] (C-FFI packages)
 #     pkgConfig = [ "zlib" ]; # native deps from `options("pkg-config")` — `--libs`
 #     buildInputs = [ pkgs.zlib ];  # the corresponding nixpkgs libraries
@@ -37,21 +37,26 @@ let
   pkgCfgLibs = lib.optionalString (
     pkgConfig != [ ]
   ) "$(pkg-config --libs ${lib.escapeShellArgs pkgConfig})";
-  tailObjs = "${toolchain}/lib/moonbit_simdutf.o ${toolchain}/lib/simdutf.o -lm ${toolchain}/lib/libbacktrace.a";
+  tailObjs = "${toolchain}/lib/libmoonbitrun.o ${toolchain}/lib/moonbit_simdutf.o ${toolchain}/lib/simdutf.o -lm ${toolchain}/lib/libbacktrace.a";
 in
 stdenv.mkDerivation {
   name = pname;
   dontUnpack = true;
   nativeBuildInputs = nativeBuildInputs ++ lib.optional (pkgConfig != [ ]) pkg-config;
   inherit buildInputs;
-  phases = [ "buildPhase" ];
+  dontConfigure = true;
+  dontInstall = true;
+  # The executable sits at the output root, which the default strip directories do not cover.
+  stripDebugList = [ "." ];
   buildPhase = ''
     runHook preBuild
     mkdir -p $out
     export HOME=$TMPDIR
-    $CC -o $out/${pname} -I${toolchain}/include -g -fwrapv -fno-strict-aliasing -Og \
-      ${programC}/${pname}.c ${runtime}/runtime.o \
+    $CC -o $out/${pname} -I${toolchain}/include -fwrapv -fno-strict-aliasing \
+      -ffp-contract=off -Wno-unused-value -O2 -DMOONBIT_ALLOCATOR=MOONBIT_ALLOCATOR_MIMALLOC \
+      ${programC}/${pname}.c \
       ${lib.escapeShellArgs stubArgs} \
+      ${runtime}/libruntime.a \
       ${pkgCfgLibs} \
       ${tailObjs}
     runHook postBuild

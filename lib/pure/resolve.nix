@@ -102,8 +102,10 @@ let
             fail "${name}: expected registry version";
       }) specs;
   registryReader =
-    registry: name:
+    input: name:
     let
+      # A `flake = false` input is an attrset carrying `outPath`, not an in-memory registry.
+      registry = if builtins.isAttrs input && input ? outPath then input.outPath else input;
       file = if builtins.isAttrs registry then null else registry + "/user/${name}.index";
       records =
         if file != null && builtins.pathExists file then
@@ -179,17 +181,26 @@ let
           visited = { };
           gathered = { };
         }).gathered;
+      # moon rejects this graph too: compiler package names carry no version, so two copies would collide.
+      single =
+        name: versions:
+        if builtins.length versions == 1 then
+          versions
+        else
+          fail "conflicting versions of ${name}: ${lib.concatStringsSep ", " versions}";
       selected = lib.mapAttrs (
-        _: versions:
-        builtins.attrValues (
-          lib.foldl' (
-            sets: version:
-            let
-              g = group version;
-              previous = sets.${g} or version;
-            in
-            sets // { ${g} = if versionCompare version previous > 0 then version else previous; }
-          ) { } versions
+        name: versions:
+        single name (
+          builtins.attrValues (
+            lib.foldl' (
+              sets: version:
+              let
+                g = group version;
+                previous = sets.${g} or version;
+              in
+              sets // { ${g} = if versionCompare version previous > 0 then version else previous; }
+            ) { } versions
+          )
         )
       ) gathered;
       select =

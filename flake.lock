@@ -1,5 +1,18 @@
 {
   "nodes": {
+    "moonbit-core": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795687087,
+        "narHash": "sha256-oMoDbypIv3grWdi88NXWYFRPJreHaAIjxEyC5wsA4Yg=",
+        "type": "tarball",
+        "url": "https://github.com/moonbit-community/moonbit-overlay/releases/download/v1.0.0-rc1%2B3c0520448%2Bccd306a/moonbit-core.tar.gz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://github.com/moonbit-community/moonbit-overlay/releases/download/v1.0.0-rc1%2B3c0520448%2Bccd306a/moonbit-core.tar.gz"
+      }
+    },
     "moonbit-overlay": {
       "inputs": {
         "nixpkgs": [
@@ -8,11 +21,11 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1790755937,
-        "narHash": "sha256-foDrxX1RyxDf/v82gIY7hS74pjMV89o4ZwIEbs1qUd0=",
+        "lastModified": 1796041912,
+        "narHash": "sha256-0doWcDrZuu1K2rao0UoXa4mHzMMxcejB2LlD0CqlmfE=",
         "owner": "moonbit-community",
         "repo": "moonbit-overlay",
-        "rev": "5da4de8ddf6cc392416530653deafec242745eca",
+        "rev": "be597cf50087d0a530b1b8eb10afa97d578d7fa2",
         "type": "github"
       },
       "original": {
@@ -40,6 +53,7 @@
     },
     "root": {
       "inputs": {
+        "moonbit-core": "moonbit-core",
         "moonbit-overlay": "moonbit-overlay",
         "nixpkgs": "nixpkgs"
       }
@@ -52,11 +66,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1786901030,
-        "narHash": "sha256-WSFCsDSE5ffgD2MqzkM2CYjeFiKhRF/dJUN8uedb6YE=",
+        "lastModified": 1795894162,
+        "narHash": "sha256-gd/ELBtxxNGVD6f4pGBsQw3E/Yd6u0qfbZHT2E7NGvQ=",
         "owner": "numtide",
         "repo": "treefmt-nix",
-        "rev": "27b3b12a8e6375f28ebe122f07d230ca5459bbfa",
+        "rev": "36bb2486e0426bb2b4bee60f62378aa45f8a74e2",
         "type": "github"
       },
       "original": {

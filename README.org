@@ -54,17 +54,48 @@ Moon's registry packages do. Checksum failures abort the build.
 
 Reading manifests from downloaded ZIPs requires IFD: Nix builds the
 checksum-verified download and unpacking derivations before continuing
-planning. There is no external resolver/planner executable. If IFD must be
-disabled, =sources."name@version"= can override a source with an already
-available tree; records with =src= or tarball =url= + =narHash= also remain
-supported. =sourceFetcher = module: ...= can replace the default fetcher.
+planning. There is no external resolver/planner executable.
+=sources."name@version"= can override a source with an already available tree,
+which avoids IFD for that module; records with =src= or tarball =url= +
+=narHash= also remain supported. =sourceFetcher = module: ...= can replace the
+default fetcher.
 The =registry= argument can also be an attrset keyed by module name and version,
 with =deps= and =checksum= / optional =url= in each record.
 
+The link step passes the standard-library packages a program reaches,
+dependencies first, as Moon does. Their dependency graph comes from the
+manifests of the standard-library sources. By default they are read from the
+toolchain's =lib/core=, which requires IFD for every build, because Nix has to
+build the toolchain before it can plan the link.
+
+If IFD must be disabled, pass =stdlibSource= to =mkMoonNix= with a tree of the
+same sources that is already available during evaluation. A flake input of the
+core tarball that the toolchain was bundled from is such a tree:
+
+#+begin_src nix
+inputs.moonbit-core = {
+  url = "https://github.com/moonbit-community/moonbit-overlay/releases/download/<version>/moonbit-core.tar.gz";
+  flake = false;
+};
+
+moon-nix.lib.mkMoonNix {
+  inherit pkgs;
+  toolchain = moonbit-overlay.packages.${system}."<version>";
+  stdlibSource = moonbit-core;
+}
+#+end_src
+
+The tree has to belong to the same release as the toolchain, so both name the
+version instead of following =latest=. A =+= in the version is written =%2B= in
+the URL. Nothing checks that they match, and a mismatch is not reliably
+reported: a tree from another release can leave packages out of the link
+without any error.
+
 Implemented: DSL =moon.mod=/=moon.pkg= and strict JSON manifests; source-directory
-options; Moon MVS with separate 0/1 and >=2 compatibility groups; version-specific
-import edges and compiler package names; aliases; backend-conditional imports;
-release-mode target conditions and filename suffixes; compile/link flags;
+options; Moon MVS with separate 0/1 and >=2 compatibility groups, failing like
+Moon when one module is selected in two groups; aliases; backend-conditional imports,
+including =#cfg(...)= predicates; release-mode target conditions and filename
+suffixes; compile/link flags;
 diagnostics; bin-name; package cycle errors; transitive interface listings for
 re-exports. Only reachable packages are read. Compiler inputs are filtered per
 package, excluding tests, inactive sources and child packages.
@@ -114,8 +145,10 @@ moon-nix.buildProject {
 
 Declared applications are in =PATH= and their binaries are also available through
 =$mooncake_bin=. =$mod_dir=, =$pkg_dir=, =$input= and =$output= are expanded;
-=:embed= invokes =moon tool embed=. Legacy =pre-build= paths are relative to
-the package; =dev_build= paths are relative to the module. Outputs must belong
+=:embed= invokes =moon tool embed=. Legacy =pre-build= and =dev_build= paths are
+relative to the package, and =..= may reach files elsewhere in the module.
+Legacy =pre-build= commands run in the package directory and =dev_build= commands
+run in the module directory. Outputs must belong
 to the package that declares the rule. Rules run in a writable source copy and
 only declared outputs are passed onward. Output/input edges order chained rules;
 duplicate outputs and cycles fail during planning.
@@ -156,30 +189,27 @@ order plus selected =linkOrder= and =overrides=; =passthru.actions= exposes comp
 *** Validation
 
 #+begin_src sh
-# Includes checksum-based registry fetching (IFD enabled).
+# Builds need IFD for the standard-library plan and for registry archives.
 nix flake check
 
-# Available-source builds, including prebuild, also work without IFD.
+# With an available standard-library source, a build also works without IFD.
 nix build --no-link --option allow-import-from-derivation false \
   .#checks.x86_64-linux.pure-evaluation \
-  .#checks.x86_64-linux.pure-wasm \
-  .#checks.x86_64-linux.pure-js \
-  .#checks.x86_64-linux.pure-native \
-  .#checks.x86_64-linux.c-stub \
-  .#checks.x86_64-linux.workspace-prebuild \
-  .#checks.x86_64-linux.generated-c \
-  .#checks.x86_64-linux.virtual
+  .#checks.x86_64-linux.available-stdlib-plan
 #+end_src
 
-The compiler fixtures link two incompatible versions of one module and consume
-a transitive =pub using= re-export; wasm-gc, JS and native must print =3=.
-The registry check reads real-format JSON-lines indexes and fetches three ZIPs
+The compiler fixtures share one module between the root and a dependency and
+consume a transitive =pub using= re-export; wasm-gc, JS and native must print =4=.
+The registry check reads real-format JSON-lines indexes and fetches two ZIPs
 using only their checksums and the download base URL. The C test prints =43=
 using four C objects across three packages, nested headers and cross-archive
 references. Workspace and chained prebuild tests print =42=, including generated
 C stubs and headers. Virtual fixtures exercise defaults, overrides, no-default
 interfaces and a standard-library abort override across all three backends; the
-consumer derivation stays identical when switching implementations.
+consumer derivation stays identical when switching implementations. The
+standard-library check compares the planned link set with Moon's own dry-run
+plan on all three backends, once planned from the toolchain and once from the
+=moonbit-core= flake input.
 
 * Development
 

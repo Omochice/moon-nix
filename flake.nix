@@ -6,12 +6,19 @@
       url = "github:moonbit-community/moonbit-overlay/master";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # A check plans from this tree to prove that a build works without import-from-derivation.
+    # Reading the same sources out of the toolchain would need it.
+    moonbit-core = {
+      url = "https://github.com/moonbit-community/moonbit-overlay/releases/download/v1.0.0-rc1%2B3c0520448%2Bccd306a/moonbit-core.tar.gz";
+      flake = false;
+    };
   };
   outputs =
     {
       self,
       nixpkgs,
       moonbit-overlay,
+      moonbit-core,
     }:
     let
       forEachSystem = nixpkgs.lib.genAttrs [
@@ -32,6 +39,7 @@
           pure = import ./tests/pure {
             inherit pkgs;
             toolchain = moonbit-overlay.packages.${system}.latest;
+            stdlibSource = moonbit-core;
           };
         in
         {
@@ -39,7 +47,12 @@
           pure-wasm = pure.wasm;
           pure-js = pure.js;
           pure-native = pure.native;
+          native-references = pure.native-references;
+          stdlib-plan = pure.stdlib-plan;
+          available-stdlib-plan = pure.available-stdlib-plan;
+          legacy-link = pure.legacy-link;
           c-stub = pure.c-stub;
+          dot-files = pure.dot-files;
           virtual = pure.virtual;
           workspace-prebuild = pure.workspace-prebuild;
           generated-c = pure.generated-c;
